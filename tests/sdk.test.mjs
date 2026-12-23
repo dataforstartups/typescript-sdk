@@ -253,3 +253,49 @@ test("respects Retry-After on safe reads and never retries exportDataset", async
   );
   assert.equal(exportAttempts, 1);
 });
+
+test("does not retry early when Retry-After exceeds maxRetryDelayMs and continues paging across empty pages with cursor", async () => {
+  let rlAttempts = 0;
+  const rlClient = new DataForStartups({
+    token: "dfs_token",
+    baseUrl: "https://api.example.test",
+    maxRetries: 2,
+    maxRetryDelayMs: 5000,
+    sleep: async () => {
+      throw new Error("should not sleep when Retry-After exceeds maxRetryDelayMs");
+    },
+    fetch: async () => {
+      rlAttempts += 1;
+      return jsonResponse(
+        { error: "api_error", message: "Rate limited" },
+        429,
+        { "retry-after": "30" },
+      );
+    },
+  });
+
+  await assert.rejects(
+    () => rlClient.listDatasets(),
+    (err) => err instanceof RateLimitError && err.retryAfterSeconds === 30,
+  );
+  assert.equal(rlAttempts, 1);
+
+  const pageClient = new DataForStartups({
+    token: "dfs_token",
+    baseUrl: "https://api.example.test",
+    fetch: async (input, init) => {
+      const req = input instanceof Request ? input : new Request(input, init);
+      const body = await req.json();
+      if (!body.cursor) {
+        return jsonResponse({ rows: [], next_cursor: "cur_after_empty" });
+      }
+      return jsonResponse({ rows: [{ name: "After Empty" }], next_cursor: null });
+    },
+  });
+
+  const rows = [];
+  for await (const row of pageClient.queryAll("startup-directories")) {
+    rows.push(row.name);
+  }
+  assert.deepEqual(rows, ["After Empty"]);
+});

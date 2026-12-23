@@ -148,11 +148,17 @@ export class DataForStartups {
         const retryAfterSec = parseRetryAfterSeconds(
           result.response?.headers.get("retry-after"),
         );
+        if (
+          retryAfterSec !== undefined &&
+          retryAfterSec * 1000 > this.maxRetryDelayMs
+        ) {
+          return unwrapResult(result);
+        }
         const backoffMs =
           retryAfterSec !== undefined
             ? retryAfterSec * 1000
             : Math.min(500 * 2 ** attempt, this.maxRetryDelayMs);
-        await this.sleep(Math.min(backoffMs, this.maxRetryDelayMs));
+        await this.sleep(backoffMs);
         attempt += 1;
         continue;
       }
