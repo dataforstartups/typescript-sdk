@@ -1,0 +1,62 @@
+{
+  "name": "@dataforstartups/sdk",
+  "version": "0.1.0",
+  "description": "Official TypeScript SDK for DataForStartups REST API (generated with Hey API @hey-api/openapi-ts)",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "homepage": "https://dataforstartups.io/docs/apis",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dataforstartups/typescript-sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dataforstartups/typescript-sdk/issues"
+  },
+  "keywords": [
+    "dataforstartups",
+    "sdk",
+    "openapi",
+    "hey-api",
+    "startups",
+    "directories",
+    "datasets",
+    "mcp"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./generated": {
+      "types": "./dist/generated/index.d.ts",
+      "import": "./dist/generated/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "openapi/contract.sha256",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "verify:contract": "node scripts/verify-contract.mjs",
+    "generate": "openapi-ts",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "ci": "npm run verify:contract && npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}
