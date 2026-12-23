@@ -49,6 +49,7 @@
     "verify:contract": "node scripts/verify-contract.mjs",
     "generate": "openapi-ts",
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test tests/*.test.mjs",
     "ci": "npm run verify:contract && npm run typecheck && npm run test"
