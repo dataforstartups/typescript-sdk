@@ -213,7 +213,7 @@ export class DataForStartups {
         yield row;
       }
 
-      if (!page.next_cursor || page.rows.length === 0) {
+      if (!page.next_cursor || page.next_cursor === cursor) {
         break;
       }
       cursor = page.next_cursor;
