@@ -2,7 +2,6 @@ export {
   createDataForStartupsClient,
   DataForStartups,
   type DataForStartupsOptions,
-  type DatasetId,
   type DirectoryDatasetId,
 } from "./client.js";
 export {
@@ -14,17 +13,22 @@ export {
   parseRetryAfterSeconds,
   PaymentRequiredError,
   RateLimitError,
-  type ErrorCode,
 } from "./errors.js";
 export type {
   AuthProvidersResponse,
-  DatasetDescription,
-  DatasetSummary,
-  ErrorResponse,
   ExportRequest,
   ExportResponse,
   FieldDescriptor,
   QueryRequest,
   QueryResponse,
 } from "./generated/index.js";
+export type {
+  DatasetAccess,
+  DatasetDescription,
+  DatasetId,
+  DatasetSummary,
+  ErrorCode,
+  ErrorResponse,
+  SchemaFamily,
+} from "./types.js";
 export * as generated from "./generated/index.js";

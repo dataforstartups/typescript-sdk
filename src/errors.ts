@@ -1,6 +1,4 @@
-import type { ErrorResponse } from "./generated/index.js";
-
-export type ErrorCode = ErrorResponse["error"] | "rate_limited" | "api_error";
+import type { ErrorCode } from "./types.js";
 
 export class DataForStartupsError extends Error {
   readonly status: number;
@@ -34,13 +32,23 @@ export class AuthenticationError extends DataForStartupsError {
   }
 }
 
+/** HTTP 402. `code` tells `payment_required` from `row_limit_reached`. */
 export class PaymentRequiredError extends DataForStartupsError {
+  /** Where to upgrade, if that helps. */
   readonly checkoutUrl?: string;
+  /** When you get new rows, if you used those of this month (ISO 8601). */
+  readonly resetsAt?: string;
 
-  constructor(message: string, checkoutUrl?: string) {
-    super(message, 402, "payment_required");
+  constructor(
+    message: string,
+    checkoutUrl?: string,
+    code: ErrorCode = "payment_required",
+    resetsAt?: string,
+  ) {
+    super(message, 402, code);
     this.name = "PaymentRequiredError";
     this.checkoutUrl = checkoutUrl;
+    this.resetsAt = resetsAt;
   }
 
   override toJSON(): {
@@ -49,10 +57,12 @@ export class PaymentRequiredError extends DataForStartupsError {
     code: ErrorCode;
     message: string;
     checkoutUrl?: string;
+    resetsAt?: string;
   } {
     return {
       ...super.toJSON(),
       ...(this.checkoutUrl ? { checkoutUrl: this.checkoutUrl } : {}),
+      ...(this.resetsAt ? { resetsAt: this.resetsAt } : {}),
     };
   }
 }
@@ -60,8 +70,12 @@ export class PaymentRequiredError extends DataForStartupsError {
 export class RateLimitError extends DataForStartupsError {
   readonly retryAfterSeconds?: number;
 
-  constructor(message: string, retryAfterSeconds?: number) {
-    super(message, 429, "rate_limited");
+  constructor(
+    message: string,
+    retryAfterSeconds?: number,
+    code: ErrorCode = "rate_limited",
+  ) {
+    super(message, 429, code);
     this.name = "RateLimitError";
     this.retryAfterSeconds = retryAfterSeconds;
   }
@@ -83,8 +97,8 @@ export class RateLimitError extends DataForStartupsError {
 }
 
 export class NotFoundError extends DataForStartupsError {
-  constructor(message: string) {
-    super(message, 404, "not_found");
+  constructor(message: string, code: ErrorCode = "not_found") {
+    super(message, 404, code);
     this.name = "NotFoundError";
   }
 }
@@ -118,16 +132,18 @@ function extractErrorFields(payload: unknown): {
   code?: ErrorCode;
   message?: string;
   checkoutUrl?: string;
+  resetsAt?: string;
 } {
   if (!payload || typeof payload !== "object") return {};
   const record = payload as Record<string, unknown>;
-  const code =
-    typeof record.error === "string" ? (record.error as ErrorCode) : undefined;
+  const code = typeof record.error === "string" ? record.error : undefined;
   const message =
     typeof record.message === "string" ? record.message : undefined;
   const checkoutUrl =
     typeof record.checkout_url === "string" ? record.checkout_url : undefined;
-  return { code, message, checkoutUrl };
+  const resetsAt =
+    typeof record.resets_at === "string" ? record.resets_at : undefined;
+  return { code, message, checkoutUrl, resetsAt };
 }
 
 export function createApiError(
@@ -135,7 +151,7 @@ export function createApiError(
   payload: unknown,
   headers?: Headers,
 ): DataForStartupsError {
-  const { code, message, checkoutUrl } = extractErrorFields(payload);
+  const { code, message, checkoutUrl, resetsAt } = extractErrorFields(payload);
   const safeMessage =
     message ?? `DataForStartups API request failed with status ${status}.`;
 
@@ -148,18 +164,18 @@ export function createApiError(
   }
 
   if (status === 402) {
-    return new PaymentRequiredError(safeMessage, checkoutUrl);
+    return new PaymentRequiredError(safeMessage, checkoutUrl, code, resetsAt);
   }
 
   if (status === 429) {
     const retryAfterSeconds = parseRetryAfterSeconds(
       headers?.get("retry-after"),
     );
-    return new RateLimitError(safeMessage, retryAfterSeconds);
+    return new RateLimitError(safeMessage, retryAfterSeconds, code);
   }
 
   if (status === 404) {
-    return new NotFoundError(safeMessage);
+    return new NotFoundError(safeMessage, code);
   }
 
   if (status === 400) {

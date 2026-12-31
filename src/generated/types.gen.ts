@@ -5,71 +5,147 @@ export type ClientOptions = {
 };
 
 export type ErrorResponse = {
-    error: 'unauthorized' | 'insufficient_scope' | 'payment_required' | 'not_found' | 'invalid_filter' | 'invalid_request';
+    /**
+     * What went wrong. New ones can be added.
+     */
+    error: 'unauthorized' | 'insufficient_scope' | 'payment_required' | 'row_limit_reached' | 'rate_limited' | 'not_found' | 'invalid_filter' | 'invalid_request' | 'too_many_tokens' | 'plan_running';
+    /**
+     * The same in a sentence.
+     */
     message: string;
+    /**
+     * Where to upgrade, if that helps.
+     */
     checkout_url?: string;
+    /**
+     * When you get new rows, if you used those of this month.
+     */
+    resets_at?: string;
 };
 
 export type DatasetSummary = {
-    id: 'mac-app-directories' | 'design-directories' | 'mcp-directories' | 'startup-directories' | 'x-launches' | 'startup-credits' | 'oss-perks';
+    /**
+     * The name you use in the address.
+     */
+    id: 'mac-app-directories' | 'design-directories' | 'mcp-directories' | 'startup-directories' | 'x-launches' | 'startup-credits' | 'oss-perks' | 'ambassador-programs' | 'founder-posts' | 'ugc-posts' | 'angel-investors';
+    /**
+     * The name people read.
+     */
     title: string;
+    /**
+     * What is in it.
+     */
     description: string;
-    schema_family: 'directory' | 'x_launch' | 'perk';
+    /**
+     * Datasets of one family have the same fields.
+     */
+    schema_family: 'directory' | 'x_launch' | 'perk' | 'ambassador' | 'post' | 'ugc' | 'angel';
+    /**
+     * Every plan reads `free` datasets, within its rows of the month. `paid` datasets give the Free plan 25 rows.
+     */
+    access: 'free' | 'paid';
+    /**
+     * The fields of a row.
+     */
     fields: Array<string>;
+    /**
+     * The day it last changed.
+     */
     updated_at: string;
 };
 
 export type FieldDescriptor = {
+    /**
+     * The name of the field.
+     */
     name: string;
+    /**
+     * What kind of value it has.
+     */
     type: string;
+    /**
+     * The only things it can be, if there is such a list.
+     */
     values?: Array<string>;
+    /**
+     * What it means.
+     */
     description: string;
 };
 
 export type DatasetDescription = {
-    dataset: 'mac-app-directories' | 'design-directories' | 'mcp-directories' | 'startup-directories' | 'x-launches' | 'startup-credits' | 'oss-perks';
+    /**
+     * The name you use in the address.
+     */
+    dataset: 'mac-app-directories' | 'design-directories' | 'mcp-directories' | 'startup-directories' | 'x-launches' | 'startup-credits' | 'oss-perks' | 'ambassador-programs' | 'founder-posts' | 'ugc-posts' | 'angel-investors';
+    /**
+     * The name people read.
+     */
     title: string;
+    /**
+     * What is in it.
+     */
     description: string;
-    schema_family: 'directory' | 'x_launch' | 'perk';
+    /**
+     * Datasets of one family have the same fields.
+     */
+    schema_family: 'directory' | 'x_launch' | 'perk' | 'ambassador' | 'post' | 'ugc' | 'angel';
+    /**
+     * Every plan reads `free` datasets, within its rows of the month. `paid` datasets give the Free plan 25 rows.
+     */
+    access: 'free' | 'paid';
+    /**
+     * The day it last changed.
+     */
     updated_at: string;
     fields: Array<FieldDescriptor>;
 };
 
 export type QueryRequest = {
     /**
-     * Key-value filters valid for the dataset's schema family. Call GET /v1/datasets/{dataset} first to inspect allowed fields and enum values.
+     * Which rows. Each dataset has its own filters, and all you send have to match.
      */
     filters?: {
         [key: string]: unknown;
     };
     /**
-     * Sort field supported by the dataset (e.g. `name` or `last_verified` for directories; `value_usd`, `provider`, or `last_verified` for perks; `likes`, `views`, or `posted_on` for x-launches).
+     * What comes first. Each dataset has its own.
      */
     sort?: string;
     /**
-     * Number of rows to return per page (1–100). Free plans are capped at 25 total rows per dataset.
+     * How many rows, from 1 to 100. On the Free plan up to 25 for `founder-posts` and `ugc-posts`.
      */
     limit?: number;
     /**
-     * Opaque pagination cursor returned as `next_cursor` by the previous response.
+     * The `next_cursor` of the answer before, for the next page.
      */
     cursor?: string;
 };
 
 export type QueryResponse = {
+    /**
+     * The rows, with the fields of the dataset.
+     */
     rows: Array<{
         [key: string]: unknown;
     }>;
+    /**
+     * Send it as `cursor` to go on. Null on the last page.
+     */
     next_cursor: string | null;
+    /**
+     * `true` when the Free plan sees only 25 rows of this dataset.
+     */
+    preview_limited?: boolean;
 };
 
 export type ExportRequest = {
     /**
-     * Output file format.
+     * The kind of file.
      */
     format: 'csv' | 'json';
     /**
-     * Optional filters to narrow the exported rows (same schema as POST /v1/datasets/{dataset}/query).
+     * The same as for a query. Without them you get every row, and all of them count.
      */
     filters?: {
         [key: string]: unknown;
@@ -77,55 +153,147 @@ export type ExportRequest = {
 };
 
 export type ExportResponse = {
+    /**
+     * Where to get the file.
+     */
     url: string;
+    /**
+     * When the link stops working.
+     */
     expires_at: string;
 };
 
 export type AccountToken = {
+    /**
+     * What you rename or revoke it with.
+     */
     id: string;
+    /**
+     * Its name.
+     */
     label: string;
+    /**
+     * When it was made.
+     */
     created_at: string;
+    /**
+     * When it was last used. Null when it never was.
+     */
     last_used_at?: string | null;
+    /**
+     * When it stops working. Null when it never does.
+     */
     expires_at?: string | null;
+    /**
+     * When it was revoked. Null while it works.
+     */
     revoked_at?: string | null;
+    /**
+     * Name of the agent that signed in with this token. Null for a key you made.
+     */
+    agent?: string | null;
 };
 
 export type AccountResponse = {
     account: {
+        /**
+         * Stays the same for good.
+         */
         id: string;
+        /**
+         * The email you log in with.
+         */
         email: string;
+        /**
+         * The name from Google or GitHub, if there is one.
+         */
+        name: string | null;
+        /**
+         * Address of the photo from Google or GitHub, if there is one.
+         */
+        image: string | null;
+        /**
+         * The plan you are on.
+         */
         plan: 'free' | 'founder' | 'team' | 'lifetime';
+        /**
+         * How the payment of the plan stands, such as `active`.
+         */
         status: string;
+        /**
+         * Whether you have a paid plan.
+         */
         is_paid: boolean;
+        /**
+         * Rows you got this month.
+         */
+        rows_used?: number;
+        /**
+         * Rows your plan has each month.
+         */
+        row_limit?: number;
+        /**
+         * When the next month starts.
+         */
+        rows_reset_at?: string;
+        /**
+         * Whether the account has answered or skipped the dashboard's welcome questions.
+         */
+        onboarded: boolean;
+        /**
+         * When you signed up.
+         */
+        created_at?: string;
     };
     tokens: Array<AccountToken>;
 };
 
 export type CreateTokenRequest = {
     /**
-     * Human-readable name for this token.
+     * A name, so you know it again.
      */
     label?: string;
     /**
-     * Optional expiration window in days. Omit for a non-expiring token.
+     * After how many days it stops working, up to 365. Without it, never.
      */
     expires_in_days?: number;
 };
 
 export type CreateTokenResponse = {
+    /**
+     * What you rename or revoke it with.
+     */
     id: string;
+    /**
+     * Its name.
+     */
     label: string;
     /**
-     * Plaintext Bearer token. Returned only once at creation time.
+     * The key itself. You never see it again.
      */
     token: string;
+    /**
+     * When it was made.
+     */
     created_at: string;
+    /**
+     * When it stops working. Null when it never does.
+     */
     expires_at?: string | null;
 };
 
 export type AuthProvidersResponse = {
+    /**
+     * A code by email.
+     */
     email_otp: boolean;
+    /**
+     * Google.
+     */
     google: boolean;
+    /**
+     * GitHub.
+     */
     github: boolean;
 };
 
@@ -138,9 +306,17 @@ export type ListDatasetsData = {
 
 export type ListDatasetsErrors = {
     /**
-     * Missing or invalid Bearer token
+     * There is no key, or it was revoked.
      */
     401: ErrorResponse;
+    /**
+     * The token may not read datasets.
+     */
+    403: ErrorResponse;
+    /**
+     * More than 60 calls in a minute.
+     */
+    429: ErrorResponse;
 };
 
 export type ListDatasetsError = ListDatasetsErrors[keyof ListDatasetsErrors];
@@ -160,9 +336,9 @@ export type DescribeDatasetData = {
     body?: never;
     path: {
         /**
-         * Dataset slug returned by GET /v1/datasets.
+         * The name of the dataset.
          */
-        dataset: 'mac-app-directories' | 'design-directories' | 'mcp-directories' | 'startup-directories' | 'x-launches' | 'startup-credits' | 'oss-perks';
+        dataset: 'mac-app-directories' | 'design-directories' | 'mcp-directories' | 'startup-directories' | 'x-launches' | 'startup-credits' | 'oss-perks' | 'ambassador-programs' | 'founder-posts' | 'ugc-posts' | 'angel-investors';
     };
     query?: never;
     url: '/v1/datasets/{dataset}';
@@ -170,13 +346,21 @@ export type DescribeDatasetData = {
 
 export type DescribeDatasetErrors = {
     /**
-     * Missing or invalid Bearer token
+     * There is no key, or it was revoked.
      */
     401: ErrorResponse;
     /**
-     * Dataset not found
+     * The token may not read datasets.
+     */
+    403: ErrorResponse;
+    /**
+     * There is no dataset by that name.
      */
     404: ErrorResponse;
+    /**
+     * More than 60 calls in a minute.
+     */
+    429: ErrorResponse;
 };
 
 export type DescribeDatasetError = DescribeDatasetErrors[keyof DescribeDatasetErrors];
@@ -194,9 +378,9 @@ export type QueryDatasetData = {
     body?: QueryRequest;
     path: {
         /**
-         * Dataset slug to query.
+         * The name of the dataset.
          */
-        dataset: 'mac-app-directories' | 'design-directories' | 'mcp-directories' | 'startup-directories' | 'x-launches' | 'startup-credits' | 'oss-perks';
+        dataset: 'mac-app-directories' | 'design-directories' | 'mcp-directories' | 'startup-directories' | 'x-launches' | 'startup-credits' | 'oss-perks' | 'ambassador-programs' | 'founder-posts' | 'ugc-posts' | 'angel-investors';
     };
     query?: never;
     url: '/v1/datasets/{dataset}/query';
@@ -204,21 +388,29 @@ export type QueryDatasetData = {
 
 export type QueryDatasetErrors = {
     /**
-     * Invalid filter key, enum value, or sort field
+     * The dataset does not know this filter, value or sort.
      */
     400: ErrorResponse;
     /**
-     * Missing or invalid Bearer token
+     * There is no key, or it was revoked.
      */
     401: ErrorResponse;
     /**
-     * Free plan 25-row limit reached. Response includes a Dodo Payments `checkout_url`.
+     * The Free plan stops at 25 rows of `founder-posts` and `ugc-posts`, or you used the rows of this month. `checkout_url` is where to upgrade.
      */
     402: ErrorResponse;
     /**
-     * Dataset not found
+     * The token may not read datasets.
+     */
+    403: ErrorResponse;
+    /**
+     * There is no dataset by that name.
      */
     404: ErrorResponse;
+    /**
+     * More than 60 calls in a minute.
+     */
+    429: ErrorResponse;
 };
 
 export type QueryDatasetError = QueryDatasetErrors[keyof QueryDatasetErrors];
@@ -236,9 +428,9 @@ export type ExportDatasetData = {
     body: ExportRequest;
     path: {
         /**
-         * Dataset slug to export.
+         * The name of the dataset.
          */
-        dataset: 'mac-app-directories' | 'design-directories' | 'mcp-directories' | 'startup-directories' | 'x-launches' | 'startup-credits' | 'oss-perks';
+        dataset: 'mac-app-directories' | 'design-directories' | 'mcp-directories' | 'startup-directories' | 'x-launches' | 'startup-credits' | 'oss-perks' | 'ambassador-programs' | 'founder-posts' | 'ugc-posts' | 'angel-investors';
     };
     query?: never;
     url: '/v1/datasets/{dataset}/export';
@@ -246,25 +438,29 @@ export type ExportDatasetData = {
 
 export type ExportDatasetErrors = {
     /**
-     * Invalid format or filter
+     * The format is not `csv` or `json`, or the dataset does not know a filter.
      */
     400: ErrorResponse;
     /**
-     * Missing or invalid Bearer token
+     * There is no key, or it was revoked.
      */
     401: ErrorResponse;
     /**
-     * Paid plan required for exports. Response includes a Dodo Payments `checkout_url`.
+     * Files need a paid plan, or the file has more rows than you have left this month. `checkout_url` is where to upgrade.
      */
     402: ErrorResponse;
     /**
-     * Token is missing the `datasets:export` scope
+     * The token may read but not export.
      */
     403: ErrorResponse;
     /**
-     * Dataset not found
+     * There is no dataset by that name.
      */
     404: ErrorResponse;
+    /**
+     * More than 60 calls in a minute.
+     */
+    429: ErrorResponse;
 };
 
 export type ExportDatasetError = ExportDatasetErrors[keyof ExportDatasetErrors];
@@ -282,7 +478,7 @@ export type DownloadExportData = {
     body?: never;
     path: {
         /**
-         * Opaque export UUID returned by exportDataset.
+         * The last part of the `url` you got from the export.
          */
         exportId: string;
     };
@@ -292,7 +488,7 @@ export type DownloadExportData = {
 
 export type DownloadExportErrors = {
     /**
-     * Export not found or expired
+     * There is no such file, or its link is too old or was used 3 times.
      */
     404: ErrorResponse;
 };
@@ -310,6 +506,49 @@ export type DownloadExportResponses = {
 
 export type DownloadExportResponse = DownloadExportResponses[keyof DownloadExportResponses];
 
+export type DeleteAccountData = {
+    body: {
+        /**
+         * The email of the account, to confirm it.
+         */
+        email: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/account';
+};
+
+export type DeleteAccountErrors = {
+    /**
+     * That is not the email of the account.
+     */
+    400: ErrorResponse;
+    /**
+     * You are not logged in.
+     */
+    401: ErrorResponse;
+    /**
+     * Your plan still renews. Cancel it and wait until it has ended.
+     */
+    409: ErrorResponse;
+};
+
+export type DeleteAccountError = DeleteAccountErrors[keyof DeleteAccountErrors];
+
+export type DeleteAccountResponses = {
+    /**
+     * Account deleted
+     */
+    200: {
+        /**
+         * `true` when it worked.
+         */
+        ok: boolean;
+    };
+};
+
+export type DeleteAccountResponse = DeleteAccountResponses[keyof DeleteAccountResponses];
+
 export type GetAccountData = {
     body?: never;
     path?: never;
@@ -319,7 +558,7 @@ export type GetAccountData = {
 
 export type GetAccountErrors = {
     /**
-     * Not signed in
+     * You are not logged in.
      */
     401: ErrorResponse;
 };
@@ -344,9 +583,13 @@ export type CreateApiTokenData = {
 
 export type CreateApiTokenErrors = {
     /**
-     * Not signed in
+     * You are not logged in.
      */
     401: ErrorResponse;
+    /**
+     * You have as many keys as your plan allows.
+     */
+    409: ErrorResponse;
 };
 
 export type CreateApiTokenError = CreateApiTokenErrors[keyof CreateApiTokenErrors];
@@ -364,7 +607,7 @@ export type RevokeApiTokenData = {
     body?: never;
     path: {
         /**
-         * Token ID returned by getAccount or createApiToken.
+         * The `id` of the key, from your account.
          */
         tokenId: string;
     };
@@ -374,11 +617,11 @@ export type RevokeApiTokenData = {
 
 export type RevokeApiTokenErrors = {
     /**
-     * Not signed in
+     * You are not logged in.
      */
     401: ErrorResponse;
     /**
-     * Token not found
+     * There is no such key.
      */
     404: ErrorResponse;
 };
@@ -390,12 +633,74 @@ export type RevokeApiTokenResponses = {
      * Token revoked
      */
     200: {
+        /**
+         * `true` when it worked.
+         */
         ok: boolean;
+        /**
+         * The key.
+         */
         id: string;
     };
 };
 
 export type RevokeApiTokenResponse = RevokeApiTokenResponses[keyof RevokeApiTokenResponses];
+
+export type RenameApiTokenData = {
+    body: {
+        /**
+         * The new name. Anything past 80 characters is cut off.
+         */
+        label: string;
+    };
+    path: {
+        /**
+         * The `id` of the key, from your account.
+         */
+        tokenId: string;
+    };
+    query?: never;
+    url: '/v1/account/tokens/{tokenId}';
+};
+
+export type RenameApiTokenErrors = {
+    /**
+     * The name is missing or cannot be used.
+     */
+    400: ErrorResponse;
+    /**
+     * You are not logged in.
+     */
+    401: ErrorResponse;
+    /**
+     * There is no such key.
+     */
+    404: ErrorResponse;
+};
+
+export type RenameApiTokenError = RenameApiTokenErrors[keyof RenameApiTokenErrors];
+
+export type RenameApiTokenResponses = {
+    /**
+     * Token renamed
+     */
+    200: {
+        /**
+         * `true` when it worked.
+         */
+        ok: boolean;
+        /**
+         * The key.
+         */
+        id: string;
+        /**
+         * Its new name.
+         */
+        label: string;
+    };
+};
+
+export type RenameApiTokenResponse = RenameApiTokenResponses[keyof RenameApiTokenResponses];
 
 export type GetAuthProvidersData = {
     body?: never;
