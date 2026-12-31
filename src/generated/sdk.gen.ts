@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { CreateApiTokenData, CreateApiTokenErrors, CreateApiTokenResponses, DescribeDatasetData, DescribeDatasetErrors, DescribeDatasetResponses, DownloadExportData, DownloadExportErrors, DownloadExportResponses, ExportDatasetData, ExportDatasetErrors, ExportDatasetResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAuthProvidersData, GetAuthProvidersResponses, ListDatasetsData, ListDatasetsErrors, ListDatasetsResponses, QueryDatasetData, QueryDatasetErrors, QueryDatasetResponses, RevokeApiTokenData, RevokeApiTokenErrors, RevokeApiTokenResponses } from './types.gen.js';
+import type { CreateApiTokenData, CreateApiTokenErrors, CreateApiTokenResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DescribeDatasetData, DescribeDatasetErrors, DescribeDatasetResponses, DownloadExportData, DownloadExportErrors, DownloadExportResponses, ExportDatasetData, ExportDatasetErrors, ExportDatasetResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAuthProvidersData, GetAuthProvidersResponses, ListDatasetsData, ListDatasetsErrors, ListDatasetsResponses, QueryDatasetData, QueryDatasetErrors, QueryDatasetResponses, RenameApiTokenData, RenameApiTokenErrors, RenameApiTokenResponses, RevokeApiTokenData, RevokeApiTokenErrors, RevokeApiTokenResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -19,9 +19,9 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
- * List available datasets
+ * List datasets
  *
- * Returns the full catalog of available datasets (currently 7 datasets across the `directory`, `x_launch`, and `perk` schema families) with their field names and last update dates.
+ * Every dataset, with the names of its fields and the day it last changed.
  */
 export const listDatasets = <ThrowOnError extends boolean = false>(options?: Options<ListDatasetsData, ThrowOnError>): RequestResult<ListDatasetsResponses, ListDatasetsErrors, ThrowOnError> => (options?.client ?? client).get<ListDatasetsResponses, ListDatasetsErrors, ThrowOnError>({
     security: [{
@@ -34,9 +34,9 @@ export const listDatasets = <ThrowOnError extends boolean = false>(options?: Opt
 });
 
 /**
- * Describe one dataset's schema
+ * Describe a dataset
  *
- * Returns every field name, data type, allowed enum values, and description for a single dataset. Call this before building filter payloads so enum values match the dataset.
+ * What each field of a dataset means and what it can be. Read it before you filter.
  */
 export const describeDataset = <ThrowOnError extends boolean = false>(options: Options<DescribeDatasetData, ThrowOnError>): RequestResult<DescribeDatasetResponses, DescribeDatasetErrors, ThrowOnError> => (options.client ?? client).get<DescribeDatasetResponses, DescribeDatasetErrors, ThrowOnError>({
     security: [{
@@ -49,9 +49,9 @@ export const describeDataset = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * Query rows from a dataset
+ * Query a dataset
  *
- * Filters, sorts, and pages rows from any dataset. Free plans can read up to 25 rows per dataset; paid plans have unlimited queries. Pass `next_cursor` as `cursor` to fetch the next page.
+ * Rows of a dataset, filtered and sorted, up to 100 at a time. Every row counts towards the month of your plan.
  */
 export const queryDataset = <ThrowOnError extends boolean = false>(options: Options<QueryDatasetData, ThrowOnError>): RequestResult<QueryDatasetResponses, QueryDatasetErrors, ThrowOnError> => (options.client ?? client).post<QueryDatasetResponses, QueryDatasetErrors, ThrowOnError>({
     security: [{
@@ -68,9 +68,9 @@ export const queryDataset = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * Create a CSV or JSON export
+ * Export a dataset
  *
- * Generates a filtered or full CSV/JSON export stored in Cloudflare R2 and returns an opaque download link valid for 1 hour. Requires a paid plan and the `datasets:export` OAuth scope (or a full-access API token).
+ * A dataset as a CSV or JSON file. You get a link that works for 15 minutes and 3 downloads. Its rows count when it is made.
  */
 export const exportDataset = <ThrowOnError extends boolean = false>(options: Options<ExportDatasetData, ThrowOnError>): RequestResult<ExportDatasetResponses, ExportDatasetErrors, ThrowOnError> => (options.client ?? client).post<ExportDatasetResponses, ExportDatasetErrors, ThrowOnError>({
     security: [{
@@ -87,16 +87,35 @@ export const exportDataset = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * Download a generated export
+ * Download an export
  *
- * Streams the CSV or JSON file previously created by `POST /v1/datasets/{dataset}/export`. Links expire 1 hour after creation and return `Cache-Control: private, no-store`.
+ * The file behind the link of an export. The link works for 15 minutes and 3 downloads and needs no key.
  */
 export const downloadExport = <ThrowOnError extends boolean = false>(options: Options<DownloadExportData, ThrowOnError>): RequestResult<DownloadExportResponses, DownloadExportErrors, ThrowOnError> => (options.client ?? client).get<DownloadExportResponses, DownloadExportErrors, ThrowOnError>({ url: '/v1/exports/{exportId}', ...options });
 
 /**
- * Get current account and tokens
+ * Delete your account
  *
- * Returns the signed-in account's email, active plan (`free`, `founder`, `team`, `lifetime`), billing status, and metadata for issued API tokens. Requires a dashboard login session (`Authorization: Bearer <session-token>`, `X-Session-Token`, or Better Auth session cookie), not a dataset API token.
+ * Deletes your account with its keys, history and logins. This cannot be undone. A plan that renews has to end first.
+ */
+export const deleteAccount = <ThrowOnError extends boolean = false>(options: Options<DeleteAccountData, ThrowOnError>): RequestResult<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError>({
+    security: [{
+            key: 'sessionBearer',
+            scheme: 'bearer',
+            type: 'http'
+        }, { name: 'X-Session-Token', type: 'apiKey' }],
+    url: '/v1/account',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get your account
+ *
+ * Your email, your plan and your API keys, without the keys themselves.
  */
 export const getAccount = <ThrowOnError extends boolean = false>(options?: Options<GetAccountData, ThrowOnError>): RequestResult<GetAccountResponses, GetAccountErrors, ThrowOnError> => (options?.client ?? client).get<GetAccountResponses, GetAccountErrors, ThrowOnError>({
     security: [{
@@ -109,9 +128,9 @@ export const getAccount = <ThrowOnError extends boolean = false>(options?: Optio
 });
 
 /**
- * Create an API Bearer token
+ * Create an API key
  *
- * Mints a new full-access API Bearer token for the signed-in account. The plaintext token is returned only once — store it securely in an environment variable such as `DATAFORSTARTUPS_API_KEY` (or `DFS_TOKEN` for the CLI). Requires a dashboard login session (`Authorization: Bearer <session-token>`, `X-Session-Token`, or Better Auth session cookie), not a dataset API token.
+ * Makes a new key. You see it only in this answer, so save it right away.
  */
 export const createApiToken = <ThrowOnError extends boolean = false>(options?: Options<CreateApiTokenData, ThrowOnError>): RequestResult<CreateApiTokenResponses, CreateApiTokenErrors, ThrowOnError> => (options?.client ?? client).post<CreateApiTokenResponses, CreateApiTokenErrors, ThrowOnError>({
     security: [{
@@ -128,9 +147,9 @@ export const createApiToken = <ThrowOnError extends boolean = false>(options?: O
 });
 
 /**
- * Revoke an API token
+ * Revoke an API key
  *
- * Immediately revokes an active API token owned by the signed-in account. Subsequent requests using that token return `401 unauthorized`. Requires a dashboard login session (`Authorization: Bearer <session-token>`, `X-Session-Token`, or Better Auth session cookie), not a dataset API token.
+ * The key stops working at once.
  */
 export const revokeApiToken = <ThrowOnError extends boolean = false>(options: Options<RevokeApiTokenData, ThrowOnError>): RequestResult<RevokeApiTokenResponses, RevokeApiTokenErrors, ThrowOnError> => (options.client ?? client).delete<RevokeApiTokenResponses, RevokeApiTokenErrors, ThrowOnError>({
     security: [{
@@ -143,8 +162,27 @@ export const revokeApiToken = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * List enabled sign-in providers
+ * Rename an API key
  *
- * Returns which authentication methods (`email_otp`, `google`, `github`) are currently enabled on this API instance.
+ * Gives a key another name. The key itself stays the same.
+ */
+export const renameApiToken = <ThrowOnError extends boolean = false>(options: Options<RenameApiTokenData, ThrowOnError>): RequestResult<RenameApiTokenResponses, RenameApiTokenErrors, ThrowOnError> => (options.client ?? client).patch<RenameApiTokenResponses, RenameApiTokenErrors, ThrowOnError>({
+    security: [{
+            key: 'sessionBearer',
+            scheme: 'bearer',
+            type: 'http'
+        }, { name: 'X-Session-Token', type: 'apiKey' }],
+    url: '/v1/account/tokens/{tokenId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List sign-in methods
+ *
+ * Which ways to log in are switched on.
  */
 export const getAuthProviders = <ThrowOnError extends boolean = false>(options?: Options<GetAuthProvidersData, ThrowOnError>): RequestResult<GetAuthProvidersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetAuthProvidersResponses, unknown, ThrowOnError>({ url: '/v1/auth/providers', ...options });

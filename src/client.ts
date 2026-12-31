@@ -10,8 +10,7 @@ import {
 } from "./generated/index.js";
 import type {
   AuthProvidersResponse,
-  DatasetDescription,
-  DatasetSummary,
+  DatasetSummary as GeneratedDatasetSummary,
   ExportRequest,
   ExportResponse,
   QueryRequest,
@@ -22,8 +21,7 @@ import {
   DataForStartupsError,
   parseRetryAfterSeconds,
 } from "./errors.js";
-
-export type DatasetId = DatasetSummary["id"] | (string & {});
+import type { DatasetDescription, DatasetId, DatasetSummary } from "./types.js";
 
 export type DirectoryDatasetId =
   | "startup-directories"
@@ -45,7 +43,10 @@ export interface DataForStartupsOptions {
    * Never applied to `exportDataset`. Defaults to `2`.
    */
   maxRetries?: number;
-  /** Upper bound for retry sleep duration in milliseconds. Defaults to `10000`. */
+  /**
+   * Longest wait before a retry, in milliseconds. Defaults to `10000`. The API
+   * asks for 60 seconds on HTTP 429, so by default that error is thrown at once.
+   */
   maxRetryDelayMs?: number;
   /** Injectable sleep function for testing retry behavior. */
   sleep?: (ms: number) => Promise<void>;
@@ -178,7 +179,7 @@ export class DataForStartups {
     return this.runSafeRead(() =>
       generatedDescribeDataset({
         client: this.generatedClient,
-        path: { dataset: dataset as DatasetSummary["id"] },
+        path: { dataset: dataset as GeneratedDatasetSummary["id"] },
       }),
     );
   }
@@ -190,7 +191,7 @@ export class DataForStartups {
     return this.runSafeRead(() =>
       generatedQueryDataset({
         client: this.generatedClient,
-        path: { dataset: dataset as DatasetSummary["id"] },
+        path: { dataset: dataset as GeneratedDatasetSummary["id"] },
         body: request,
       }),
     );
@@ -203,6 +204,14 @@ export class DataForStartups {
     return this.queryDataset(dataset, request);
   }
 
+  /**
+   * Every matching row, one page at a time. Rows count towards the month of
+   * your plan, so each page is only asked for when you get to it.
+   *
+   * When a later page fails, for example with `row_limit_reached`, the error is
+   * thrown after you got every row before it. Collect rows in a `for await`
+   * loop to keep them; `Array.fromAsync` drops them when it throws.
+   */
   async *queryAll(
     dataset: DatasetId,
     request: Omit<QueryRequest, "cursor"> = {},
@@ -227,8 +236,8 @@ export class DataForStartups {
   }
 
   /**
-   * Create a CSV or JSON export in Cloudflare R2 (paid plans).
-   * Intentionally NOT retried automatically to avoid creating duplicate exports.
+   * Create a CSV or JSON file (paid plans). The link works for 15 minutes and
+   * 3 downloads. Its rows count when the file is made, so this is never retried.
    */
   async exportDataset(
     dataset: DatasetId,
@@ -236,7 +245,7 @@ export class DataForStartups {
   ): Promise<ExportResponse> {
     const result = await generatedExportDataset({
       client: this.generatedClient,
-      path: { dataset: dataset as DatasetSummary["id"] },
+      path: { dataset: dataset as GeneratedDatasetSummary["id"] },
       body: request,
     });
     return unwrapResult(result);

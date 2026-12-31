@@ -1,6 +1,6 @@
 {
   "name": "@dataforstartups/sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Official TypeScript SDK for DataForStartups REST API (generated with Hey API @hey-api/openapi-ts)",
   "license": "MIT",
   "type": "module",
@@ -48,8 +48,8 @@
   "scripts": {
     "verify:contract": "node scripts/verify-contract.mjs",
     "generate": "openapi-ts",
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
-    "prepack": "npm run build",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test tests/*.test.mjs",
     "ci": "npm run verify:contract && npm run typecheck && npm run test"

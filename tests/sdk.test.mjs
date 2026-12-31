@@ -38,6 +38,7 @@ test("listDatasets and describeDataset send Bearer auth and unwrap payloads", as
               title: "Startup Directories",
               description: "Launch directories",
               schema_family: "directory",
+              access: "free",
               fields: ["name", "submit_url"],
               updated_at: "2026-12-22",
             },
@@ -51,6 +52,7 @@ test("listDatasets and describeDataset send Bearer auth and unwrap payloads", as
           title: "Startup Directories",
           description: "Launch directories",
           schema_family: "directory",
+          access: "free",
           updated_at: "2026-12-22",
           fields: [
             { name: "name", type: "string", description: "Directory name" },
@@ -182,7 +184,9 @@ test("distinguishes 402 PaymentRequiredError with checkoutUrl and 400/404 errors
     (err) => {
       assert.ok(err instanceof PaymentRequiredError);
       assert.equal(err.status, 402);
+      assert.equal(err.code, "payment_required");
       assert.equal(err.checkoutUrl, "https://app.dataforstartups.io/billing");
+      assert.equal(err.resetsAt, undefined);
       return true;
     },
   );
@@ -219,7 +223,7 @@ test("respects Retry-After on safe reads and never retries exportDataset", async
       if (req.url.endsWith("/export")) {
         exportAttempts += 1;
         return jsonResponse(
-          { error: "api_error", message: "Rate limited" },
+          { error: "rate_limited", message: "Rate limited" },
           429,
           { "retry-after": "3" },
         );
@@ -228,7 +232,7 @@ test("respects Retry-After on safe reads and never retries exportDataset", async
       readAttempts += 1;
       if (readAttempts === 1) {
         return jsonResponse(
-          { error: "api_error", message: "Too many requests" },
+          { error: "rate_limited", message: "Too many requests" },
           429,
           { "retry-after": "2" },
         );
@@ -267,7 +271,7 @@ test("does not retry early when Retry-After exceeds maxRetryDelayMs and continue
     fetch: async () => {
       rlAttempts += 1;
       return jsonResponse(
-        { error: "api_error", message: "Rate limited" },
+        { error: "rate_limited", message: "Rate limited" },
         429,
         { "retry-after": "30" },
       );
@@ -298,4 +302,100 @@ test("does not retry early when Retry-After exceeds maxRetryDelayMs and continue
     rows.push(row.name);
   }
   assert.deepEqual(rows, ["After Empty"]);
+});
+
+test("keeps dataset ids, families, access values and error codes it does not know", async () => {
+  const future = {
+    title: "Future",
+    description: "Added after this version",
+    schema_family: "future",
+    access: "invite",
+    updated_at: "2027-01-01",
+  };
+  const client = new DataForStartups({
+    token: "dfs_token",
+    baseUrl: "https://api.example.test",
+    maxRetries: 0,
+    fetch: async (input, init) => {
+      const { pathname } = new URL(new Request(input, init).url);
+      if (pathname === "/v1/datasets") {
+        return jsonResponse({
+          datasets: [{ ...future, id: "future-dataset", fields: ["id"] }],
+        });
+      }
+      if (pathname === "/v1/datasets/future-dataset") {
+        return jsonResponse({
+          ...future,
+          dataset: "future-dataset",
+          fields: [{ name: "id", type: "future_type", description: "Id" }],
+        });
+      }
+      const status = Number(pathname.split("/")[3]);
+      return jsonResponse({ error: "future_code", message: "New." }, status);
+    },
+  });
+
+  const [summary] = await client.listDatasets();
+  assert.equal(summary.id, "future-dataset");
+  assert.equal(summary.schema_family, "future");
+  assert.equal(summary.access, "invite");
+
+  const description = await client.describeDataset("future-dataset");
+  assert.equal(description.dataset, "future-dataset");
+  assert.equal(description.schema_family, "future");
+  assert.equal(description.access, "invite");
+
+  for (const status of [400, 401, 402, 403, 404, 409, 429]) {
+    await assert.rejects(client.describeDataset(String(status)), {
+      status,
+      code: "future_code",
+      message: "New.",
+    });
+  }
+});
+
+test("queryAll gives every row before a row_limit_reached error", async () => {
+  const message = "You used the 3,000 rows of this month.";
+  const checkoutUrl = "https://app.dataforstartups.io/billing";
+  const resetsAt = "2027-01-01T00:00:00.000Z";
+  const client = new DataForStartups({
+    token: "dfs_token",
+    baseUrl: "https://api.example.test",
+    fetch: async (input, init) => {
+      const { cursor } = await new Request(input, init).json();
+      return cursor
+        ? jsonResponse(
+            {
+              error: "row_limit_reached",
+              message,
+              checkout_url: checkoutUrl,
+              resets_at: resetsAt,
+            },
+            402,
+          )
+        : jsonResponse({ rows: [{ id: "a" }, { id: "b" }], next_cursor: "p2" });
+    },
+  });
+
+  const ids = [];
+  await assert.rejects(
+    async () => {
+      for await (const row of client.queryAll("future-dataset")) {
+        ids.push(row.id);
+      }
+    },
+    (err) => {
+      assert.ok(err instanceof PaymentRequiredError);
+      assert.deepEqual(err.toJSON(), {
+        name: "PaymentRequiredError",
+        status: 402,
+        code: "row_limit_reached",
+        message,
+        checkoutUrl,
+        resetsAt,
+      });
+      return true;
+    },
+  );
+  assert.deepEqual(ids, ["a", "b"]);
 });
